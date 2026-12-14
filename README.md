@@ -6,6 +6,8 @@ season, usage), says how sure it is for each one, and sends the uncertain ones t
 It is built as a small product, not a notebook: a trained multimodal model, a typed API, a web app, a review
 loop, and an evaluation page that shows the real numbers.
 
+![Tessera predicting a navy shirt, with similar catalog items](docs/demo.png)
+
 ## What is in the box
 
 | Part | Folder | What it does |
@@ -19,7 +21,8 @@ loop, and an evaluation page that shows the real numbers.
 ## Try it in five minutes (demo mode, no model needed)
 
 Demo mode uses simple keyword rules so you can see and click through the whole product. It is **not** a trained
-model, and the UI says so on every result.
+model, and the UI says so on every result. This is also what you get if you run the stack without the trained
+artifacts.
 
 ```bash
 # terminal 1: API
@@ -53,6 +56,9 @@ Drop three photos named `tee.jpg`, `dress.jpg`, `shoes.jpg` into `web/public/sam
 5. **Optional:** `make vlm` (Claude zero-shot on 300 test items, needs `ANTHROPIC_API_KEY`)
 6. **Look at the numbers:** run the app and open **Eval results**, or read `artifacts/eval/results.json`.
 
+I trained this on a free Colab T4 (about 15 minutes end to end). Set the Colab runtime to GPU before you start:
+`make embed` silently falls back to CPU if there is no GPU, and then it takes hours instead of minutes.
+
 Then run the full stack with real predictions and similar-item search:
 
 ```bash
@@ -61,20 +67,29 @@ docker compose up --build
 make index               # loads catalog embeddings into pgvector (set DATABASE_URL to localhost:5432)
 ```
 
+For similar items to show thumbnails, put the dataset photos in `data/images/` (the compose file mounts that folder).
+
 ## Results
 
-Fill this in from the Eval results page after training. Do not publish numbers you have not measured.
+Scores are macro-F1 on the held-out test set (6,409 items). Data: 42,726 products, split 29,908 train / 6,409 val / 6,409 test.
 
 | Model | Category | Color | Gender | Season | Usage | Mean macro-F1 |
 |---|---|---|---|---|---|---|
-| Title only (TF-IDF) | | | | | | |
-| Title only (CLIP) | | | | | | |
-| Image only (CLIP) | | | | | | |
-| Image + title (concat) | | | | | | |
-| Image + title (gated) | | | | | | |
-| Claude, zero-shot (300 items) | | | | | | |
+| Title only (TF-IDF) | 0.951 | 0.887 | 0.990 | 0.831 | 0.723 | 0.877 |
+| Title only (CLIP) | 0.950 | 0.881 | 0.982 | 0.850 | 0.729 | 0.879 |
+| Image only (CLIP) | 0.855 | 0.484 | 0.859 | 0.798 | 0.699 | 0.739 |
+| Image + title (concat) | 0.954 | 0.881 | 0.978 | 0.874 | 0.778 | **0.893** |
+| Image + title (gated) | 0.953 | 0.881 | 0.981 | 0.868 | 0.744 | 0.886 |
 
-Also report calibration error before and after temperature scaling, and the top category confusions.
+What I found:
+
+- Fusion beats either input alone, but only by about 1.5 points. A plain TF-IDF baseline is already strong.
+- Concat and gated are close enough that I would not call a winner. The API serves the gated model, which scored best on validation.
+- The title does most of the work. When the title and the photo disagree, the title usually wins.
+- Image-only is weakest on color (0.484). Navy, black and blue look alike in photos.
+- Usage is the weakest target overall. Accuracy is about 95%, but macro-F1 is 0.72 to 0.78, which means the rare classes fail.
+
+Not measured yet: the Claude zero-shot row, and calibration error before and after temperature scaling.
 
 ## API
 
@@ -94,19 +109,18 @@ Interactive docs are at `/docs` when `ENV=dev` and are switched off in productio
 - Uploads are validated (type, size, decodable, pixel limit), re-encoded, and have EXIF stripped.
 - Images are stored only for items that go to review, under random names.
 - The review queue needs `ADMIN_API_KEY`; the browser never sees it (Next.js proxies the calls). Set
-  `ADMIN_PASSWORD` to also put basic auth in front of `/review`.
+  `ADMIN_PASSWORD` to also put basic auth in front of `/review` (user name: `admin`).
 - Rate limiting is in-memory per API instance. Put a gateway in front if you scale out.
 - `torch.load` uses `weights_only=True`.
 
 ## What has and has not been tested
 
-Tested while building this: ML unit tests (data splits, rare-class filter, calibration, vectors), 11 API tests
-(validation, oversize and wrong-type uploads, review flow, admin auth, rate limit, prod lockdown), web lint,
-type-check and production build, and an end-to-end run of the API and web server together in demo mode.
+**Run end to end:** training on the Kaggle data (Colab T4), the API and web app serving the trained model,
+the Docker Compose stack (database, API, web), and pgvector similar-item search.
 
-**Not run yet, because it needs your data, GPU or accounts:** training on the Kaggle data, the PyTorch fusion
-tests (they skip without torch), the Docker images, pgvector similarity queries, S3 storage, and the Claude
-benchmark. The code for each is written, but expect to fix small things the first time you run them.
+Unit tests for the ML code and the API are in the repo (`make test-ml`, `make test-api`).
+
+**Not run:** S3 storage and the Claude zero-shot benchmark.
 
 ## Project layout
 
@@ -116,7 +130,7 @@ tessera/
 ├── api/           app/ (main, routes, inference, db, storage, schemas, config), tests/
 ├── web/           src/app (pages), src/components, src/lib (api client, zod schemas), public/samples
 ├── db/            init.sql (pgvector table + HNSW index)
-├── docs/          ARCHITECTURE.md (decisions, trade-offs, limits, roadmap)
+├── docs/          ARCHITECTURE.md (decisions, trade-offs, limits, roadmap), demo.png
 ├── scripts/       download_data.sh
 ├── Makefile  docker-compose.yml  .env.example  .github/workflows/ci.yml
 ```
