@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 245 241 232;
+  --surface: 251 249 244;
+  --ink: 28 25 23;
+  --muted: 138 131 120;
+  --line: 227 221 208;
+  --gold: 200 169 110;
+  --terra: 181 83 60;
+  --teal: 46 125 120;
+  --amber: 217 151 43;
+  --brick: 168 58 50;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: 20 18 15;
+    --surface: 30 27 23;
+    --ink: 245 241 232;
+    --muted: 154 147 135;
+    --line: 51 48 42;
+    color-scheme: dark;
+  }
+}
+
+html, body { height: 100%; }
+body { @apply bg-bg font-sans text-ink antialiased; }
+:focus-visible { outline: 2px solid rgb(var(--gold)); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

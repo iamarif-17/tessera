@@ -1,0 +1,25 @@
+# data and build outputs
+data/
+artifacts/
+uploads/
+*.pt
+*.onnx
+*.db
+
+# python
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# node
+node_modules/
+.next/
+out/
+
+# env
+.env
+.env.local
+.DS_Store
+kaggle.json
