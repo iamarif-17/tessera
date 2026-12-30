@@ -139,3 +139,8 @@ tessera/
 
 The logo is a placeholder in `web/src/components/Logo.tsx`. Replace the SVG there; the sidebar picks it up.
 Colors and fonts live in `web/tailwind.config.ts` and `web/src/app/globals.css`.
+
+## Experiment tracking
+Training curves on Weights & Biases:
+- [Original titles](https://forge.coreweave.com/wandb/iamarif-17/tessera-original)
+- [Masked titles](https://forge.coreweave.com/wandb/iamarif-17/tessera-masked)
